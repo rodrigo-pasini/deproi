@@ -986,7 +986,10 @@ class RealExecutor:
             process.wait()
         finally:
             if timer:
+                # Cancel and wait: a timer thread still alive at the post-deploy
+                # fork() could deadlock the child (Python 3.12+ warns about it).
                 timer.cancel()
+                timer.join()
             process.stdout.close()
         if expired.is_set():
             return Result(124, t("timed_out", seconds=int(timeout)))

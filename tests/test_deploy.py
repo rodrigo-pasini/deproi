@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 from conftest import COMMIT, GB, PREVIOUS, WEB_ID, FakeExecutor, definition, recreates
 
@@ -600,6 +602,13 @@ class TestRealExecutor:
     def test_timeout(self):
         result = deproi.RealExecutor().run(["python3", "-c", "import time; time.sleep(5)"], timeout=0.3)
         assert result.code == 124
+
+    def test_timeout_timer_is_gone_after_the_command(self):
+        # A live timer thread at the post-deploy fork() is a deadlock risk (and a
+        # DeprecationWarning in the deploy log on Python 3.12+).
+        before = threading.active_count()
+        deproi.RealExecutor().run(["python3", "-c", "print('quick')"], capture=True, timeout=60)
+        assert threading.active_count() == before
 
     def test_missing_program(self):
         assert deproi.RealExecutor().run(["/nonexistent/program"]).code == 127
